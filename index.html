@@ -88,6 +88,8 @@ footer{text-align:center;color:var(--sub);font-size:.8rem;margin-top:20px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:.3s;pointer-events:none}
 .toast.on{opacity:1}
 .empty{text-align:center;color:var(--sub);padding:10px}
+.obs{border:1.5px solid color-mix(in srgb,#8b6cf6 45%,var(--line));background:color-mix(in srgb,#8b6cf6 7%,transparent);border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.obs .main{background:#8b6cf6;border-color:#8b6cf6}
 </style>
 </head>
 <body>
@@ -135,11 +137,20 @@ footer{text-align:center;color:var(--sub);font-size:.8rem;margin-top:20px}
 
   <section class="card">
     <h2>ログを読みこむ</h2>
-    <p class="note" style="margin-top:0">「### 2026/12/01」の下に「- 体重：68.2」「- 睡眠の質：A」のように並んだメモを貼りつけます。同じ日は上書きされます。データはこの端末のブラウザの中だけに保存され、どこにも送られません。</p>
+    <div class="obs">
+      <b>Obsidian から直接</b>
+      <div class="row">
+        <button class="main" id="dirBtn">📁 Obsidianのフォルダをえらぶ</button>
+        <button id="reloadBtn" hidden>🔄 最新を読みこむ</button>
+        <button id="clipBtn">📋 クリップボードから</button>
+      </div>
+      <p class="note" id="dirNote" style="margin:6px 0 0">「健康ログ_」で始まる .md をフォルダの中から全部さがして読みこみます（パソコンの Chrome・Edge）。iPhone はショートカットでファイルの中身をコピー →「クリップボードから」。</p>
+    </div>
+    <p class="note">「### 2026/12/01」の下に「- 体重：68.2」「- 睡眠の質：A」のように並んだメモを貼りつけます。同じ日は上書きされます。データはこの端末のブラウザの中だけに保存され、どこにも送られません。</p>
     <textarea id="paste" placeholder="### 2026/12/01&#10;- 体重：68.5&#10;- 血圧：123/88&#10;- 脈：70&#10;- 歩数：8052&#10;- 睡眠：23:06〜5:50&#10;- 睡眠の質：A"></textarea>
     <div class="row">
       <button class="main" id="importBtn">読みこむ</button>
-      <label class="note"><input type="file" id="file" accept=".md,.txt,text/plain" hidden><span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('file').click()">ファイル（.md）から</span></label>
+      <label class="note"><input type="file" id="file" accept=".md,.txt,text/plain" multiple hidden><span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('file').click()">ファイル（.md）から</span></label>
       <button id="sampleBtn">サンプルで試す</button>
     </div>
     <details style="margin-top:14px">
@@ -394,11 +405,59 @@ document.getElementById('importBtn').onclick=()=>{
   if(state.sample){state.days={};state.sample=false;state.seenStage=0;}
   merge(d);document.getElementById('paste').value='';toast(`${n}日分を読みこみました`);
 };
-document.getElementById('file').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=()=>{document.getElementById('paste').value=rd.result;document.getElementById('importBtn').click();};
-  rd.readAsText(f);e.target.value='';
+document.getElementById('file').onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;
+  const texts=await Promise.all(fs.map(f=>f.text()));
+  document.getElementById('paste').value=texts.join('\n');document.getElementById('importBtn').click();e.target.value='';
 };
+function importText(text,label){
+  const d=parseLog(text);const n=Object.keys(d).length;
+  if(!n){toast('健康ログの日付（### 2026/12/01）が見つかりません');return 0;}
+  if(state.sample){state.days={};state.sample=false;state.seenStage=0;}
+  merge(d);toast(`${label}：${n}日分を読みこみました`);return n;
+}
+
+/* ---- Obsidian のフォルダを直接読む（Chrome・Edge） ---- */
+const IDB='sukusuku-aibou-dir';
+function idb(mode,fn){return new Promise((ok,ng)=>{const r=indexedDB.open(IDB,1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>{const tx=r.result.transaction('h',mode);const q=fn(tx.objectStore('h'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>ng(tx.error);};r.onerror=()=>ng(r.error);});}
+async function findLogs(dir,depth=0,out=[]){
+  for await(const [name,h] of dir.entries()){
+    if(h.kind==='file'&&/^健康ログ.*\.md$/.test(name.normalize('NFC')))out.push(h);
+    else if(h.kind==='directory'&&depth<3&&!name.startsWith('.'))await findLogs(h,depth+1,out);
+  }
+  return out;
+}
+async function readDir(dir){
+  const files=await findLogs(dir);
+  if(!files.length){toast('「健康ログ_」で始まるファイルが見つかりません');return;}
+  const texts=await Promise.all(files.map(async h=>(await h.getFile()).text()));
+  importText(texts.join('\n'),`${files.length}ファイル`);
+  document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}（次からは「最新を読みこむ」だけでOK）`;
+}
+document.getElementById('dirBtn').onclick=async()=>{
+  if(!window.showDirectoryPicker){
+    toast('このブラウザはフォルダ選択に未対応です。ファイルをえらんでください');
+    document.getElementById('file').click();return;
+  }
+  try{const dir=await showDirectoryPicker({id:'obsidian',mode:'read'});
+    try{await idb('readwrite',s=>s.put(dir,'dir'));}catch(e){}
+    document.getElementById('reloadBtn').hidden=false;await readDir(dir);
+  }catch(e){if(e.name!=='AbortError')toast('フォルダを読めませんでした');}
+};
+document.getElementById('reloadBtn').onclick=async()=>{
+  try{const dir=await idb('readonly',s=>s.get('dir'));if(!dir)return document.getElementById('dirBtn').click();
+    if(await dir.requestPermission({mode:'read'})!=='granted')return;await readDir(dir);
+  }catch(e){toast('フォルダを読めませんでした。もう一度えらんでください');}
+};
+(async()=>{try{if(!window.showDirectoryPicker)return;const dir=await idb('readonly',s=>s.get('dir'));
+  if(dir){document.getElementById('reloadBtn').hidden=false;document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}（「最新を読みこむ」で更新）`;}}catch(e){}})();
+
+/* ---- クリップボード（iPhone のショートカット用） ---- */
+document.getElementById('clipBtn').onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();importText(t,'クリップボード');}
+  catch(e){toast('クリップボードを読めませんでした。下の欄に貼りつけてください');}
+};
+if(new URLSearchParams(location.search).has('clip'))document.getElementById('clipBtn').classList.add('main');
 document.getElementById('sampleBtn').onclick=()=>{
   if(dayKeys().length&&!state.sample&&!confirm('いまの記録を消して、サンプルに入れかえますか？'))return;
   state.days={};state.seenStage=0;state.sample=true;save();merge(sample());toast('サンプル（架空のデータ）を入れました');
