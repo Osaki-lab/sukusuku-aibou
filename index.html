@@ -427,12 +427,19 @@ async function findLogs(dir,depth=0,out=[]){
   }
   return out;
 }
-async function readDir(dir){
+async function readDir(dir,auto){
   const files=await findLogs(dir);
   if(!files.length){toast('「健康ログ_」で始まるファイルが見つかりません');return;}
   const texts=await Promise.all(files.map(async h=>(await h.getFile()).text()));
-  importText(texts.join('\n'),`${files.length}ファイル`);
-  document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}（次からは「最新を読みこむ」だけでOK）`;
+  if(auto){
+    const before=JSON.stringify(state.days);const d=parseLog(texts.join('\n'));
+    const newDays=Object.keys(d).filter(k=>!state.days[k]).length;
+    if(state.sample){state.days={};state.sample=false;state.seenStage=0;}
+    merge(d);
+    if(newDays)toast(`Obsidianから ${newDays}日分ふえました`);
+    else if(JSON.stringify(state.days)!==before)toast('Obsidianの記録を更新しました');
+  }else importText(texts.join('\n'),`${files.length}ファイル`);
+  document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}（開くたびに自動で読みこみます）`;
 }
 document.getElementById('dirBtn').onclick=async()=>{
   if(!window.showDirectoryPicker){
@@ -446,11 +453,16 @@ document.getElementById('dirBtn').onclick=async()=>{
 };
 document.getElementById('reloadBtn').onclick=async()=>{
   try{const dir=await idb('readonly',s=>s.get('dir'));if(!dir)return document.getElementById('dirBtn').click();
-    if(await dir.requestPermission({mode:'read'})!=='granted')return;await readDir(dir);
+    if(await dir.requestPermission({mode:'read'})!=='granted')return;
+    document.getElementById('reloadBtn').classList.remove('main');await readDir(dir);
   }catch(e){toast('フォルダを読めませんでした。もう一度えらんでください');}
 };
+// 開いたとき：許可が残っていれば自動で読みこむ。残っていなければボタンを目立たせる
 (async()=>{try{if(!window.showDirectoryPicker)return;const dir=await idb('readonly',s=>s.get('dir'));
-  if(dir){document.getElementById('reloadBtn').hidden=false;document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}（「最新を読みこむ」で更新）`;}}catch(e){}})();
+  if(!dir)return;const btn=document.getElementById('reloadBtn');btn.hidden=false;
+  if(await dir.queryPermission({mode:'read'})==='granted'){await readDir(dir,true);}
+  else{btn.classList.add('main');document.getElementById('dirNote').textContent=`つないだフォルダ：${dir.name}。「最新を読みこむ」を押し、Chromeで「毎回許可する」を選ぶと、次からは開くだけで読みこみます`;}
+}catch(e){}})();
 
 /* ---- クリップボード（iPhone のショートカット用） ---- */
 document.getElementById('clipBtn').onclick=async()=>{
