@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>すくすく相棒くん</title>
+<meta name="description" content="健康ログを読みこむと、記録に合わせて相棒キャラが育つアプリ。データはこの端末の中だけに保存。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#fbf7ef; --card:#ffffff; --ink:#2f2a24; --sub:#7a7066; --line:#ece4d6;
+  --accent:#ff8a5b; --accent2:#5bb98c; --gold:#f2b533; --sky:#6aa8ff;
+  --S:#f2b533; --A:#5bb98c; --B:#6aa8ff; --C:#b9a6d9; --none:#e9e2d5;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1d1b19; --card:#28251f; --ink:#f3ede4; --sub:#b3a898; --line:#3a352d; --none:#38332b;
+  }
+}
+:root[data-theme="dark"]{ --bg:#1d1b19; --card:#28251f; --ink:#f3ede4; --sub:#b3a898; --line:#3a352d; --none:#38332b; }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Maru Gothic",system-ui,sans-serif;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 14px}
+h1{font-size:1.35rem;margin:0;font-weight:900;letter-spacing:.02em}
+h1 small{display:block;font-size:.75rem;color:var(--sub);font-weight:500}
+h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+button.ghost{background:transparent}
+/* 相棒 */
+.hero{display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:center}
+@media (max-width:560px){.hero{grid-template-columns:1fr;text-align:center}}
+.stage-wrap{position:relative;height:220px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:radial-gradient(circle at 50% 70%,color-mix(in srgb,var(--accent2) 18%,transparent),transparent 70%)}
+#pet{width:200px;height:200px;animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media (max-width:560px){.name-row{justify-content:center}}
+#petName{font-size:1.4rem;font-weight:900;border:none;background:transparent;color:var(--ink);font-family:inherit;width:9em;padding:0;border-bottom:2px dashed var(--line)}
+.stage-tag{font-size:.8rem;background:var(--accent2);color:#fff;border-radius:999px;padding:2px 10px}
+.lv{font-size:.9rem;color:var(--sub);margin-top:2px}
+.bar{height:12px;background:var(--none);border-radius:999px;overflow:hidden;margin:6px 0 2px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px;transition:width .8s}
+.talk{margin-top:10px;background:var(--bg);border-radius:14px;padding:10px 12px;position:relative;font-size:.95rem}
+/* 力 */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px}
+@media (max-width:560px){.stats{grid-template-columns:1fr}}
+.stat b{font-size:.9rem}.stat span{float:right;color:var(--sub);font-size:.85rem}
+.stat .bar>i{background:var(--c,var(--accent2))}
+/* カレンダー */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:.7rem;background:var(--none);color:var(--sub);position:relative}
+.day b{font-size:1rem;color:#fff}
+.day.S{background:var(--S)}.day.A{background:var(--A)}.day.B{background:var(--B)}.day.C{background:var(--C)}
+.day.rec{background:color-mix(in srgb,var(--accent) 45%,var(--none))}
+.day.S span,.day.A span,.day.B span,.day.C span,.day.rec span{color:#fff}
+.day.off{background:transparent;border:1.5px dashed var(--line)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:.75rem;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px;vertical-align:-1px}
+/* バッジ */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.badge{border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center;font-size:.75rem;color:var(--sub)}
+.badge .ic{font-size:1.6rem;display:block;filter:grayscale(1);opacity:.35}
+.badge.got{color:var(--ink);border-color:var(--gold);background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.badge.got .ic{filter:none;opacity:1}
+.badge b{display:block;font-size:.8rem}
+/* 読みこみ */
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:12px;padding:10px;font:13px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.form label{font-size:.8rem;color:var(--sub);display:flex;flex-direction:column}
+.form input,.form select{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font-weight:700}
+.note{font-size:.8rem;color:var(--sub)}
+.log{font-size:.8rem;color:var(--sub);max-height:180px;overflow:auto}
+.log div{border-bottom:1px dotted var(--line);padding:3px 0}
+.log b{color:var(--accent)}
+footer{text-align:center;color:var(--sub);font-size:.8rem;margin-top:20px}
+/* 進化 */
+#evo{position:fixed;inset:0;background:rgba(20,15,10,.75);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;z-index:9;text-align:center;padding:16px}
+#evo.on{display:flex}
+#evo svg{width:220px;height:220px;animation:evo 1.6s ease-out}
+@keyframes evo{0%{transform:scale(.3) rotate(-20deg);filter:brightness(4)}60%{transform:scale(1.15);filter:brightness(2)}100%{transform:none;filter:none}}
+#evo h3{font-size:1.6rem;margin:8px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:.3s;pointer-events:none}
+.toast.on{opacity:1}
+.empty{text-align:center;color:var(--sub);padding:10px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>すくすく相棒くん<small>健康ログで育つ、わたしの相棒</small></h1>
+    <button class="ghost" id="themeBtn" aria-label="明るさ切りかえ">🌓</button>
+  </header>
+
+  <section class="card hero">
+    <div class="stage-wrap"><svg id="pet" viewBox="0 0 200 200"></svg></div>
+    <div>
+      <div class="name-row">
+        <input id="petName" maxlength="10" aria-label="相棒の名前">
+        <span class="stage-tag" id="stageTag"></span>
+      </div>
+      <div class="lv" id="lvText"></div>
+      <div class="bar"><i id="expBar" style="width:0"></i></div>
+      <div class="note" id="nextText"></div>
+      <div class="talk" id="talk"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>相棒のちから（最近7日）</h2>
+    <div class="stats" id="stats"></div>
+    <p class="note" style="margin:10px 0 0">体重・血圧の数値の良し悪しでは決めません。「測った」ことがちからになります。</p>
+  </section>
+
+  <section class="card">
+    <h2>この4週間</h2>
+    <div class="cal" id="cal"></div>
+    <div class="legend">
+      <span><i style="background:var(--S)"></i>睡眠S</span><span><i style="background:var(--A)"></i>A</span>
+      <span><i style="background:var(--B)"></i>B</span><span><i style="background:var(--C)"></i>C</span>
+      <span><i style="background:color-mix(in srgb,var(--accent) 45%,var(--none))"></i>記録あり</span>
+      <span><i style="border:1.5px dashed var(--line)"></i>おやすみ（責めません）</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>バッジ</h2>
+    <div class="badges" id="badges"></div>
+  </section>
+
+  <section class="card">
+    <h2>ログを読みこむ</h2>
+    <p class="note" style="margin-top:0">「### 2026/12/01」の下に「- 体重：68.2」「- 睡眠の質：A」のように並んだメモを貼りつけます。同じ日は上書きされます。データはこの端末のブラウザの中だけに保存され、どこにも送られません。</p>
+    <textarea id="paste" placeholder="### 2026/12/01&#10;- 体重：68.5&#10;- 血圧：123/88&#10;- 脈：70&#10;- 歩数：8052&#10;- 睡眠：23:06〜5:50&#10;- 睡眠の質：A"></textarea>
+    <div class="row">
+      <button class="main" id="importBtn">読みこむ</button>
+      <label class="note"><input type="file" id="file" accept=".md,.txt,text/plain" hidden><span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('file').click()">ファイル（.md）から</span></label>
+      <button id="sampleBtn">サンプルで試す</button>
+    </div>
+    <details style="margin-top:14px">
+      <summary>1日分を手で入れる</summary>
+      <div class="form" style="margin-top:10px">
+        <label>日付<input type="date" id="fDate"></label>
+        <label>体重（kg）<input type="number" step="0.1" id="fW"></label>
+        <label>血圧（上/下）<input id="fBP" placeholder="120/80"></label>
+        <label>歩数<input type="number" id="fSteps"></label>
+        <label>寝た時刻<input type="time" id="fBed"></label>
+        <label>睡眠の質<select id="fQ"><option value="">なし</option><option>S</option><option>A</option><option>B</option><option>C</option></select></label>
+      </div>
+      <div class="row"><button class="main" id="addBtn">この日を記録</button></div>
+    </details>
+    <details style="margin-top:14px">
+      <summary>読みこんだ記録（<span id="count">0</span>日）</summary>
+      <div class="log" id="log"></div>
+      <div class="row"><button id="clearBtn">ぜんぶ消す</button></div>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>けいけん値のルール</h2>
+    <div class="note" style="font-size:.85rem">
+      記録した日 +10／体重を測った +3／血圧を測った +5／歩数 4,000以上 +3・7,000以上 +6・10,000以上 +10／睡眠の質 S +20・A +14・B +8・C +4（Cでも記録すれば育つ）／0時前に寝た +5／3日以上つづいた日 +3／しばらくぶりの記録「おかえり」+5<br>
+      記録がない日に、けいけん値が減ることはありません。睡眠の質などは本人の目安で、医学的な判定ではありません。
+    </div>
+  </section>
+
+  <footer>© 2026 理科室にいるけど</footer>
+</main>
+
+<div id="evo"><svg id="evoPet" viewBox="0 0 200 200"></svg><h3 id="evoTitle"></h3><p id="evoMsg"></p><button class="main" onclick="document.getElementById('evo').classList.remove('on')">やったね！</button></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY='sukusuku-aibou-v1';
+const STAGES=[
+  {min:0,   name:'たまご',  color:'#f6e7c8'},
+  {min:60,  name:'ひよっこ',color:'#ffd27a'},
+  {min:180, name:'めばえ',  color:'#a8e0b5'},
+  {min:400, name:'わかば',  color:'#7fd0a8'},
+  {min:750, name:'はなさき',color:'#ffb3a7'},
+  {min:1200,name:'でんせつ',color:'#c9b6ff'}
+];
+let state=load();
+
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days)return s;}catch(e){}
+  return {name:'すくすく',days:{},seenStage:0,sample:false};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+
+/* ---- 読みこみ ---- */
+function parseLog(text){
+  const out={};let cur=null;
+  for(const raw of text.split(/\r?\n/)){
+    const line=raw.trim();
+    const h=line.match(/^#{2,4}\s*(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+    if(h){cur=`${h[1]}-${h[2].padStart(2,'0')}-${h[3].padStart(2,'0')}`;out[cur]=out[cur]||{};continue;}
+    if(!cur)continue;
+    const m=line.match(/^[-・*]\s*([^：:]+)[：:]\s*(.*)$/);if(!m)continue;
+    const k=m[1].trim(),v=m[2].trim();if(!v)continue;
+    const d=out[cur];
+    if(k.startsWith('体重')){const n=parseFloat(v);if(!isNaN(n))d.w=n;}
+    else if(k.startsWith('血圧')){const b=v.match(/(\d+)\s*\/\s*(\d+)/);if(b)d.bp=b[1]+'/'+b[2];}
+    else if(k.startsWith('脈')){const n=parseInt(v);if(!isNaN(n))d.pulse=n;}
+    else if(k.startsWith('歩数')){const n=parseInt(v.replace(/[,，]/g,''));if(!isNaN(n))d.steps=n;}
+    else if(k==='睡眠'){const t=v.match(/(\d{1,2}):(\d{2})/);if(t)d.bed=t[1].padStart(2,'0')+':'+t[2];}
+    else if(k.startsWith('眠った時間')){const t=v.match(/(\d+)時間\s*(\d+)分/);if(t)d.sleepMin=+t[1]*60+ +t[2];}
+    else if(k.startsWith('睡眠の質')){const q=v.match(/[SABC]/);if(q)d.q=q[0];}
+  }
+  for(const k in out)if(!Object.keys(out[k]).length)delete out[k];
+  return out;
+}
+function merge(newDays){
+  const before=calc();
+  let n=0;for(const k in newDays){state.days[k]={...(state.days[k]||{}),...newDays[k]};n++;}
+  save();render(before);return n;
+}
+
+/* ---- けいけん値 ---- */
+function dayKeys(){return Object.keys(state.days).sort();}
+function diffDays(a,b){return Math.round((new Date(b)-new Date(a))/864e5);}
+function earlyBed(t){if(!t)return false;const h=+t.slice(0,2);return h>=18&&h<=23;}
+function calc(){
+  const keys=dayKeys();let exp=0,streak=0,prev=null,maxStreak=0;const per={};
+  const cnt={rec:0,S:0,early:0,s8:0,s10:0,bp:0,back:0};
+  for(const k of keys){
+    const d=state.days[k];let e=10,why=['記録+10'];cnt.rec++;
+    if(d.w!=null){e+=3;why.push('体重+3');}
+    if(d.bp){e+=5;why.push('血圧+5');cnt.bp++;}
+    if(d.steps!=null){const s=d.steps;const p=s>=10000?10:s>=7000?6:s>=4000?3:0;if(p){e+=p;why.push(`歩数+${p}`);} if(s>=8000)cnt.s8++; if(s>=10000)cnt.s10++;}
+    if(d.q){const p={S:20,A:14,B:8,C:4}[d.q];e+=p;why.push(`睡眠${d.q}+${p}`);if(d.q==='S')cnt.S++;}
+    if(earlyBed(d.bed)){e+=5;why.push('早寝+5');cnt.early++;}
+    const gap=prev?diffDays(prev,k):1;
+    streak=gap===1?streak+1:1;maxStreak=Math.max(maxStreak,streak);
+    if(streak>=3){e+=3;why.push('つづき+3');}
+    if(prev&&gap>=3){e+=5;why.push('おかえり+5');cnt.back++;}
+    exp+=e;per[k]={e,why};prev=k;
+  }
+  let stage=0;STAGES.forEach((s,i)=>{if(exp>=s.min)stage=i;});
+  return {exp,stage,level:1+Math.floor(exp/40),per,cnt,maxStreak,streak,keys};
+}
+
+/* ---- キャラ（SVG） ---- */
+function petSVG(stage,mood){
+  const c=STAGES[stage].color;
+  const eyes={
+    sparkle:`<path d="M80 98 l4 -8 l4 8 l-4 8z M112 98 l4 -8 l4 8 l-4 8z" fill="#2f2a24"/>`,
+    happy:`<path d="M78 100 q6 -9 12 0 M110 100 q6 -9 12 0" stroke="#2f2a24" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    normal:`<circle cx="84" cy="98" r="6" fill="#2f2a24"/><circle cx="116" cy="98" r="6" fill="#2f2a24"/><circle cx="86" cy="96" r="2" fill="#fff"/><circle cx="118" cy="96" r="2" fill="#fff"/>`,
+    sleepy:`<path d="M78 100 h12 M110 100 h12" stroke="#2f2a24" stroke-width="4" stroke-linecap="round"/>`
+  }[mood];
+  const mouth=mood==='sleepy'?`<ellipse cx="100" cy="118" rx="5" ry="4" fill="#2f2a24"/>`:`<path d="M92 114 q8 8 16 0" stroke="#2f2a24" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  const cheeks=`<ellipse cx="72" cy="112" rx="8" ry="5" fill="#ff8a8a" opacity=".55"/><ellipse cx="128" cy="112" rx="8" ry="5" fill="#ff8a8a" opacity=".55"/>`;
+  const zzz=mood==='sleepy'?`<text x="140" y="60" font-size="22" fill="#6aa8ff" font-weight="900">Z<tspan font-size="15" dy="-10">z</tspan></text>`:'';
+  const spark=mood==='sparkle'?`<g fill="#f2b533"><path d="M40 50 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3z"/><path d="M160 40 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2z"/></g>`:'';
+  if(stage===0){
+    return `<ellipse cx="100" cy="178" rx="50" ry="8" fill="#000" opacity=".08"/>
+    <path d="M100 30 C55 30 42 100 46 128 C50 160 75 176 100 176 C125 176 150 160 154 128 C158 100 145 30 100 30z" fill="${c}" stroke="#d9c49a" stroke-width="3"/>
+    <circle cx="80" cy="80" r="8" fill="#fff" opacity=".6"/><circle cx="125" cy="140" r="10" fill="#e8d3a8"/><circle cx="72" cy="140" r="6" fill="#e8d3a8"/>
+    <g transform="translate(0,8)">${eyes}${cheeks}</g>${zzz}${spark}`;
+  }
+  const s=[0,0.8,0.9,1,1.05,1.1][stage];
+  let top='',arms='',extra='';
+  if(stage===1) top=`<path d="M60 70 l10 -14 l10 12 l10 -14 l10 12 l10 -14 l10 12 l10 -14 l10 18 C120 60 80 60 60 70z" fill="#fff6e3" stroke="#d9c49a" stroke-width="2.5"/>`;
+  if(stage>=2) top=`<path d="M100 58 C100 44 100 36 100 30" stroke="#3f9a6a" stroke-width="4" fill="none"/><path d="M100 36 C86 20 70 26 72 34 C78 42 94 40 100 36z" fill="#5bb98c"/>${stage>=3?`<path d="M100 32 C114 16 130 22 128 30 C122 38 106 36 100 32z" fill="#5bb98c"/>`:''}`;
+  if(stage>=4) top+=`<g transform="translate(100,26)"><circle r="7" fill="#ffd34d"/>${[0,72,144,216,288].map(a=>`<ellipse rx="6" ry="10" fill="#ff8aa8" transform="rotate(${a}) translate(0,-12)"/>`).join('')}<circle r="6" fill="#ffd34d"/></g>`;
+  if(stage>=5) extra=`<path d="M70 52 l8 -18 l12 12 l10 -18 l10 18 l12 -12 l8 18z" fill="#f2b533" stroke="#c98d10" stroke-width="2" transform="translate(0,-4)"/>`;
+  if(stage>=3) arms=`<ellipse cx="44" cy="124" rx="12" ry="8" fill="${c}" transform="rotate(-30 44 124)"/><ellipse cx="156" cy="124" rx="12" ry="8" fill="${c}" transform="rotate(30 156 124)"/>`;
+  const glow=stage>=5?`<circle cx="100" cy="110" r="88" fill="${c}" opacity=".25"/>`:'';
+  return `${glow}<ellipse cx="100" cy="178" rx="${50*s}" ry="8" fill="#000" opacity=".08"/>
+  <g transform="translate(100,115) scale(${s}) translate(-100,-115)">
+  ${arms}<ellipse cx="80" cy="170" rx="14" ry="8" fill="${c}" filter="brightness(.9)"/><ellipse cx="120" cy="170" rx="14" ry="8" fill="${c}"/>
+  <path d="M100 56 C58 56 46 92 46 120 C46 152 70 170 100 170 C130 170 154 152 154 120 C154 92 142 56 100 56z" fill="${c}"/>
+  <ellipse cx="100" cy="135" rx="30" ry="24" fill="#fff" opacity=".35"/>
+  ${eyes}${mouth}${cheeks}</g>${top.replace(/^/,'')}${extra}${zzz}${spark}`;
+}
+function moodOf(d){
+  if(!d)return 'normal';
+  if(d.q==='S')return 'sparkle';
+  if(d.q==='C')return 'sleepy';
+  if(d.q==='A'||(d.steps||0)>=8000)return 'happy';
+  return 'normal';
+}
+
+/* ---- 話しかけ ---- */
+function talkText(r){
+  const name=state.name||'相棒';
+  if(!r.keys.length)return `はじめまして、${name}だよ。まだたまごの中。ログを読みこむか「サンプルで試す」を押してね。`;
+  const last=r.keys[r.keys.length-1],d=state.days[last];
+  const gap=diffDays(last,todayStr());
+  const lines=[];
+  if(gap>=3)lines.push('記録できない日もあるよね。また会えてうれしい！');
+  if(d.q==='S')lines.push('ぐっすり眠れた日はからだがキラキラするね。');
+  else if(d.q==='C')lines.push('ちょっと眠りが短かったかな。今夜は早めにおやすみしよう。');
+  else if(d.q)lines.push(`睡眠は${d.q}。こつこつ育ってるよ。`);
+  if((d.steps||0)>=10000)lines.push('1万歩！ いっしょにたくさん歩けたね。');
+  else if((d.steps||0)>=7000)lines.push('よく歩いたね。足どりが軽いよ。');
+  if(earlyBed(d.bed))lines.push('0時前におふとん、えらい！');
+  if(r.streak>=3&&gap<=1)lines.push(`${r.streak}日つづいてるよ。`);
+  if(!lines.length)lines.push('測ってくれてありがとう。それだけでちゃんと育つよ。');
+  return `${fmt(last)}の記録より：`+lines.slice(0,2).join('');
+}
+function todayStr(){const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;}
+function fmt(k){const [y,m,d]=k.split('-');return `${+m}/${+d}`;}
+
+/* ---- 描画 ---- */
+const BADGES=[
+  ['🌱','はじめの一歩','1日記録',c=>c.cnt.rec>=1],
+  ['🔥','3日つづいた','3日連続で記録',c=>c.maxStreak>=3],
+  ['🤝','一週間の相棒','7日記録',c=>c.cnt.rec>=7],
+  ['🌕','ひと月の相棒','30日記録',c=>c.cnt.rec>=30],
+  ['✨','ぐっすりS','睡眠Sが1回',c=>c.cnt.S>=1],
+  ['🌙','早寝の達人','0時前に寝た日が3回',c=>c.cnt.early>=3],
+  ['👟','8000歩の旅人','8,000歩以上が1回',c=>c.cnt.s8>=1],
+  ['🗻','1万歩の勇者','10,000歩以上が1回',c=>c.cnt.s10>=1],
+  ['🩺','はかる名人','血圧を7回測った',c=>c.cnt.bp>=7],
+  ['🏠','おかえり','しばらくぶりに記録',c=>c.cnt.back>=1]
+];
+function render(before){
+  const r=calc();
+  const stage=STAGES[r.stage],next=STAGES[r.stage+1];
+  const lastD=r.keys.length?state.days[r.keys[r.keys.length-1]]:null;
+  document.getElementById('pet').innerHTML=petSVG(r.stage,moodOf(lastD));
+  document.getElementById('petName').value=state.name;
+  document.getElementById('stageTag').textContent=stage.name+(state.sample?'（サンプル）':'');
+  document.getElementById('lvText').textContent=`Lv.${r.level}　けいけん値 ${r.exp}`;
+  const pct=next?((r.exp-stage.min)/(next.min-stage.min))*100:100;
+  document.getElementById('expBar').style.width=Math.min(100,pct)+'%';
+  document.getElementById('nextText').textContent=next?`「${next.name}」まで あと ${next.min-r.exp}`:'さいごの姿まで育ちました！';
+  document.getElementById('talk').textContent=talkText(r);
+
+  // ちから（直近7日）
+  const end=r.keys.length?r.keys[r.keys.length-1]:todayStr();
+  const last7=[];for(let i=6;i>=0;i--){const t=new Date(end);t.setDate(t.getDate()-i);const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;last7.push(state.days[k]);}
+  const got=last7.filter(Boolean);
+  const qs=got.filter(d=>d.q).map(d=>({S:4,A:3,B:2,C:1}[d.q]));
+  const st=got.filter(d=>d.steps!=null).map(d=>d.steps);
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const stats=[
+    ['🌙 ねむり力',qs.length?avg(qs)/4:0,qs.length?['','C','B','A','S'][Math.round(avg(qs))]+'くらい':'—','var(--sky)'],
+    ['👟 あるく力',Math.min(1,avg(st)/10000),st.length?Math.round(avg(st)).toLocaleString()+'歩/日':'—','var(--accent2)'],
+    ['📏 はかる力',got.length/7,`${got.length}/7日`,'var(--accent)'],
+    ['🌅 はやね力',got.filter(d=>earlyBed(d.bed)).length/7,`${got.filter(d=>earlyBed(d.bed)).length}回`,'var(--gold)']
+  ];
+  document.getElementById('stats').innerHTML=stats.map(([n,v,t,c])=>`<div class="stat" style="--c:${c}"><b>${n}</b><span>${t}</span><div class="bar"><i style="width:${Math.round(v*100)}%"></i></div></div>`).join('');
+
+  // カレンダー
+  let cal='';for(let i=27;i>=0;i--){const t=new Date(end);t.setDate(t.getDate()-i);const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;const d=state.days[k];
+    const cls=d?(d.q||'rec'):'off';cal+=`<div class="day ${cls}" title="${k}${d&&r.per[k]?' '+r.per[k].why.join(' '):''}"><span>${t.getMonth()+1}/${t.getDate()}</span><b>${d?(d.q||'●'):''}</b></div>`;}
+  document.getElementById('cal').innerHTML=cal;
+
+  document.getElementById('badges').innerHTML=BADGES.map(([ic,n,desc,f])=>`<div class="badge ${f(r)?'got':''}"><span class="ic">${ic}</span><b>${n}</b>${desc}</div>`).join('');
+
+  document.getElementById('count').textContent=r.keys.length;
+  document.getElementById('log').innerHTML=r.keys.slice().reverse().map(k=>`<div>${k}　<b>+${r.per[k].e}</b>　${r.per[k].why.join('・')}</div>`).join('')||'<div class="empty">まだありません</div>';
+
+  if(before){
+    if(r.stage>state.seenStage){state.seenStage=r.stage;save();showEvo(r.stage);}
+    else if(r.level>before.level)toast(`レベルアップ！ Lv.${r.level}`);
+  }
+  if(r.stage<state.seenStage){state.seenStage=r.stage;save();}
+}
+function showEvo(stage){
+  document.getElementById('evoPet').innerHTML=petSVG(stage,'sparkle');
+  document.getElementById('evoTitle').textContent=`${state.name}が「${STAGES[stage].name}」に育った！`;
+  document.getElementById('evoMsg').textContent='続けてきた記録のおかげです。';
+  document.getElementById('evo').classList.add('on');
+}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),2200);}
+
+/* ---- サンプル（すべて架空） ---- */
+function sample(){
+  const out={};let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  const t=new Date();t.setDate(t.getDate()-21);
+  for(let i=0;i<21;i++){
+    t.setDate(t.getDate()+1);
+    if(i===6||i===7||i===13)continue; // 記録できなかった日
+    const k=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+    const h=rnd()<.45?23:rnd()<.6?0:1;
+    out[k]={w:+(66+rnd()*1.5).toFixed(1),bp:`${115+Math.floor(rnd()*10)}/${75+Math.floor(rnd()*8)}`,steps:Math.floor(4000+rnd()*7500),bed:`${String(h).padStart(2,'0')}:${String(Math.floor(rnd()*6)*10).padStart(2,'0')}`,q:'SABBC'[Math.floor(rnd()*5)]};
+  }
+  return out;
+}
+
+/* ---- 操作 ---- */
+document.getElementById('importBtn').onclick=()=>{
+  const d=parseLog(document.getElementById('paste').value);
+  const n=Object.keys(d).length;if(!n){toast('日付の見出し（### 2026/12/01）が見つかりません');return;}
+  if(state.sample){state.days={};state.sample=false;state.seenStage=0;}
+  merge(d);document.getElementById('paste').value='';toast(`${n}日分を読みこみました`);
+};
+document.getElementById('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+  rd.onload=()=>{document.getElementById('paste').value=rd.result;document.getElementById('importBtn').click();};
+  rd.readAsText(f);e.target.value='';
+};
+document.getElementById('sampleBtn').onclick=()=>{
+  if(dayKeys().length&&!state.sample&&!confirm('いまの記録を消して、サンプルに入れかえますか？'))return;
+  state.days={};state.seenStage=0;state.sample=true;save();merge(sample());toast('サンプル（架空のデータ）を入れました');
+};
+document.getElementById('addBtn').onclick=()=>{
+  const k=document.getElementById('fDate').value;if(!k){toast('日付を入れてください');return;}
+  const d={};const w=parseFloat(document.getElementById('fW').value);if(!isNaN(w))d.w=w;
+  const bp=document.getElementById('fBP').value.match(/(\d+)\s*\/\s*(\d+)/);if(bp)d.bp=bp[1]+'/'+bp[2];
+  const s=parseInt(document.getElementById('fSteps').value);if(!isNaN(s))d.steps=s;
+  const b=document.getElementById('fBed').value;if(b)d.bed=b;
+  const q=document.getElementById('fQ').value;if(q)d.q=q;
+  if(state.sample){state.days={};state.sample=false;state.seenStage=0;}
+  merge({[k]:d});toast(`${fmt(k)}を記録しました`);
+};
+document.getElementById('clearBtn').onclick=()=>{
+  if(!confirm('この端末の記録をぜんぶ消します。元にもどせません。よろしいですか？'))return;
+  state={name:state.name,days:{},seenStage:0,sample:false};save();render();
+};
+document.getElementById('petName').onchange=e=>{state.name=e.target.value.trim()||'すくすく';save();render();};
+document.getElementById('themeBtn').onclick=()=>{
+  const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme=dark?'light':'dark';
+};
+document.getElementById('fDate').value=todayStr();
+render();
+</script>
+</body>
+</html>
