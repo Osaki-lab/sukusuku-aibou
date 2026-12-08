@@ -470,6 +470,13 @@ document.getElementById('clipBtn').onclick=async()=>{
   catch(e){toast('クリップボードを読めませんでした。下の欄に貼りつけてください');}
 };
 if(new URLSearchParams(location.search).has('clip'))document.getElementById('clipBtn').classList.add('main');
+
+/* ---- URLの「#log=」から読みこむ（iPhoneのショートカットで毎朝自動）。#の後ろはサーバーに送られない ---- */
+(()=>{const h=location.hash;if(!h.startsWith('#log='))return;
+  let t='';try{t=decodeURIComponent(h.slice(5).replace(/\+/g,' '));}catch(e){toast('ショートカットからのデータを読めませんでした');}
+  history.replaceState(null,'',location.pathname+location.search);
+  if(t)importText(t,'ショートカット');
+})();
 document.getElementById('sampleBtn').onclick=()=>{
   if(dayKeys().length&&!state.sample&&!confirm('いまの記録を消して、サンプルに入れかえますか？'))return;
   state.days={};state.seenStage=0;state.sample=true;save();merge(sample());toast('サンプル（架空のデータ）を入れました');
