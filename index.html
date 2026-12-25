@@ -68,11 +68,11 @@ button.ghost{background:transparent}
 .badge.got .ic{filter:none;opacity:1}
 .badge b{display:block;font-size:.8rem}
 /* 読みこみ */
-textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:12px;padding:10px;font:13px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink)}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:12px;padding:10px;font:16px/1.5 ui-monospace,monospace;background:var(--bg);color:var(--ink)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .form label{font-size:.8rem;color:var(--sub);display:flex;flex-direction:column}
-.form input,.form select{font:inherit;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.form input,.form select{font:inherit;font-size:16px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 details summary{cursor:pointer;font-weight:700}
 .note{font-size:.8rem;color:var(--sub)}
 .log{font-size:.8rem;color:var(--sub);max-height:180px;overflow:auto}
@@ -210,7 +210,11 @@ function parseLog(text){
   for(const raw of text.split(/\r?\n/)){
     const line=raw.trim();
     const h=line.match(/^#{2,4}\s*(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
-    if(h){cur=`${h[1]}-${h[2].padStart(2,'0')}-${h[3].padStart(2,'0')}`;out[cur]=out[cur]||{};continue;}
+    if(h){
+      // 「2026/13/40」のような実在しない日付は読まない
+      const dt=new Date(+h[1],+h[2]-1,+h[3]);
+      if(dt.getMonth()!==+h[2]-1||dt.getDate()!==+h[3]){cur=null;continue;}
+      cur=`${h[1]}-${h[2].padStart(2,'0')}-${h[3].padStart(2,'0')}`;out[cur]=out[cur]||{};continue;}
     if(!cur)continue;
     const m=line.match(/^[-・*]\s*([^：:]+)[：:]\s*(.*)$/);if(!m)continue;
     const k=m[1].trim(),v=m[2].trim();if(!v)continue;
@@ -475,7 +479,12 @@ if(new URLSearchParams(location.search).has('clip'))document.getElementById('cli
 (()=>{const h=location.hash;if(!h.startsWith('#log='))return;
   let t='';try{t=decodeURIComponent(h.slice(5).replace(/\+/g,' '));}catch(e){toast('ショートカットからのデータを読めませんでした');}
   history.replaceState(null,'',location.pathname+location.search);
-  if(t)importText(t,'ショートカット');
+  if(!t)return;
+  // 他の人が作ったリンクで記録が書きかわらないように、読みこむ前に確かめる
+  const d=parseLog(t),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const n=state.sample?0:Object.keys(d).filter(k=>state.days[k]&&Object.keys(d[k]).some(x=>state.days[k][x]!=null&&!same(state.days[k][x],d[k][x]))).length;
+  if(n&&!confirm(`いまの記録とちがう内容が${n}日分あります。リンクの内容で上書きしてよいですか？`))return;
+  importText(t,'ショートカット');
 })();
 document.getElementById('sampleBtn').onclick=()=>{
   if(dayKeys().length&&!state.sample&&!confirm('いまの記録を消して、サンプルに入れかえますか？'))return;
